@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum MatchMode { Practice, Story, Tower }
+public enum MatchMode { Practice, Story, Tower, Manager }
 
 // 이번 경기 설정 (화면이 바뀌어도 값이 유지되는 static)
 public static class MatchSetup
@@ -87,6 +87,21 @@ public static class MatchSetup
         stageIndex = index;
         PrepareAgainst(StoryData.Stages[index]);
     }
+
+    // 감독 모드: 학교 선수단으로 대회 경기
+    public static void PrepareManager()
+    {
+        mode = MatchMode.Manager;
+        resume = null;
+        stageIndex = Manager.M.stage;
+        Team.Target = Manager.M;
+        PrepareAgainst(Manager.CurrentStage());
+        Team.Target = null;
+    }
+
+    // 경기 시작 때 내 투수 컨디션 (감독 모드는 팀 컨디션에 따라)
+    public static float MyStartStamina { get { return mode == MatchMode.Manager ? Manager.StartStamina : 100f; } }
+    public static float MyStartMental { get { return mode == MatchMode.Manager ? Manager.StartMental : 70f; } }
 
     public static void PrepareTower(int floor)
     {

@@ -15,6 +15,11 @@ public class PlayerCard
     public bool dual;                      // 듀얼 레전드인가
     public AbilityType dualAbility;        // 두 번째 레전드 능력
 
+    // 감독 모드 전용
+    public int schoolYear;                 // 학년 (1~3). 0이면 뽑기 카드
+    public bool prospect;                  // 무지개 유망주 (스카우트로만 얻는다)
+    public int exp;                        // 훈련 경험치 (100이 되면 성장)
+
     // 같은 선수인지 판단하는 키 (합성용)
     public string Key { get { return name + (isPitcher ? "#P" : "#B"); } }
 

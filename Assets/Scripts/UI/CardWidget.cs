@@ -9,6 +9,20 @@ public static class CardWidget
     static readonly Color MyUniform = new Color32(40, 90, 170, 255);
     static readonly Color AiUniform = new Color32(170, 60, 60, 255);
 
+    public static readonly Color[] RainbowColors =
+    {
+        new Color32(240, 80, 80, 255), new Color32(250, 160, 60, 255), new Color32(250, 220, 70, 255),
+        new Color32(110, 210, 110, 255), new Color32(90, 160, 240, 255), new Color32(170, 110, 230, 255)
+    };
+
+    // 무지개 줄무늬 칠하기 (유망주 표시)
+    public static void Rainbow(RectTransform rt, float w, float h)
+    {
+        float sw = w / RainbowColors.Length;
+        for (int i = 0; i < RainbowColors.Length; i++)
+            UIKit.Fill(UIKit.Local(rt, "Rainbow" + i, -w / 2f + sw * (i + 0.5f), 0, sw, h), RainbowColors[i]);
+    }
+
     public static RectTransform Build(Transform parent, PlayerCard c, float cx, float cy, float w, float h,
                                       bool opponent = false, Action onClick = null)
     {
@@ -23,7 +37,8 @@ public static class CardWidget
         float band = Mathf.Max(24f, h * 0.09f);
         var head = UIKit.Local(root, "Head", 0, h / 2f - 5 - band / 2f, w - 10, band);
         UIKit.Fill(head, col);
-        string headText = Names.GradeName(c.CardGrade) + (c.dual ? " 듀얼" : "");
+        if (c.prospect) Rainbow(head, w - 10, band);   // 유망주: 무지개 띠
+        string headText = (c.prospect ? "유망주 " : "") + Names.GradeName(c.CardGrade) + (c.dual ? " 듀얼" : "");
         UIKit.Text(head, headText, Mathf.Max(15f, 26f * big), UIKit.Ink);
 
         // 도트 선수 (카드 기준 위치를 화면 좌표로 바꿔서 그림)
@@ -61,7 +76,8 @@ public static class CardWidget
         float size = Mathf.Min(24f, h * 0.48f);
         UIKit.Text(UIKit.Local(outer, "Left", x0 + w * 0.09f, 0, w * 0.16f, h), left, size, UIKit.Yellow);
         UIKit.Text(UIKit.Local(outer, "Name", x0 + w * 0.32f, 0, w * 0.28f, h), c.name, size, UIKit.White);
-        UIKit.Text(UIKit.Local(outer, "Grade", x0 + w * 0.56f, 0, w * 0.2f, h), Names.GradeName(c.CardGrade) + (c.dual ? "*" : ""), size, col);
+        UIKit.Text(UIKit.Local(outer, "Grade", x0 + w * 0.56f, 0, w * 0.2f, h), (c.prospect ? "유망 " : "") + Names.GradeName(c.CardGrade) + (c.dual ? "*" : ""), size,
+                   c.prospect ? RainbowColors[5] : col);
         string ab = c.MainAbility == AbilityType.None ? "일반" : Names.Ability(c.MainAbility);
         if (c.dual) ab += "+" + Names.Ability(c.dualAbility);
         UIKit.Text(UIKit.Local(outer, "Ability", x0 + w * 0.82f, 0, w * 0.3f, h), ab, size, UIKit.White,

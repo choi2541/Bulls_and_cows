@@ -9,17 +9,20 @@ public class PitcherTurn : AtBat
     public bool SecretSet { get; private set; }
     public readonly bool allowDuplicate;    // 이번 타석에 같은 숫자 한 쌍을 써도 되나 (제구)
     public readonly float smartness;
+    readonly float hitChance;
 
     readonly List<string> guesses = new List<string>();
     readonly List<int> strikesList = new List<int>();
     readonly List<int> balls = new List<int>();
 
     // controlUsesLeft: 내 제구 투수가 이번 경기에 같은 숫자를 더 쓸 수 있나
-    public PitcherTurn(PlayerCard aiBatter, PlayerCard myPitcher, float baseSmartness, bool controlUsesLeft)
-        : base(aiBatter, myPitcher)
+    // pitcherPenalty: 내 투수가 지치거나 흔들리면 AI가 더 잘 맞힌다
+    public PitcherTurn(PlayerCard aiBatter, PlayerCard myPitcher, float baseSmartness, bool controlUsesLeft, int pitcherPenalty = 0)
+        : base(aiBatter, myPitcher, pitcherPenalty)
     {
+        hitChance = Balance.AIHit + 8f * pitcherPenalty;
         allowDuplicate = E.control && controlUsesLeft;
-        float s = baseSmartness + AbilityRules.SmartnessBonus(E) - AbilityRules.SmartnessPenalty(E);
+        float s = baseSmartness + Balance.AISmartAdd + 0.1f * pitcherPenalty + AbilityRules.SmartnessBonus(E) - AbilityRules.SmartnessPenalty(E);
         smartness = Mathf.Clamp(s, 0.2f, 0.95f);
     }
 
@@ -61,7 +64,7 @@ public class PitcherTurn : AtBat
         string who = "AI " + guess;
         if (s >= 2)
         {
-            EndByContact(s, Balance.AIHitChance);
+            EndByContact(s, hitChance);
             AddLine(who, s, b, ResultText);
             return;
         }

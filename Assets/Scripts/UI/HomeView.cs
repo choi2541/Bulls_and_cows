@@ -30,7 +30,11 @@ public static class HomeView
         else UIKit.Label(page, "Talk", talk, 360, 180, 640, 40, 26, UIKit.White);
 
         // 스토리
-        UIKit.Btn(page, "Story", "스토리 모드", 360, 520, 560, 96, 36, () => app.StartStory());
+        UIKit.Btn(page, "Story", "스토리 모드", 205, 520, 250, 84, 30, () => app.StartStory());
+        UIKit.Btn(page, "Manager", "감독 모드", 515, 520, 250, 84, 30, () => app.ShowManager());
+        var mg = d.manager;
+        string mgSub = !mg.active ? "5년 동안 팀 키우기" : (mg.finished ? "5년 완료! " + Manager.EndingTitle() : mg.year + "년차  우승 " + mg.titles + "번");
+        UIKit.Label(page, "ManagerSub", mgSub, 515, 584, 300, 32, 20, UIKit.Yellow, TextAlignmentOptions.Center, false);
         string storySub;
         if (!d.prologueSeen) storySub = "프롤로그부터 시작!";
         else if (d.storyCleared >= StoryData.Stages.Length) storySub = "우승 완료! 다시 도전할 수 있어요";
@@ -39,7 +43,7 @@ public static class HomeView
             var st = StoryData.Stages[d.storyCleared];
             storySub = "다음: " + st.round + "  vs " + st.school;
         }
-        UIKit.Label(page, "StorySub", storySub, 360, 592, 600, 36, 22, UIKit.Yellow, TextAlignmentOptions.Center, false);
+        UIKit.Label(page, "StorySub", storySub, 205, 584, 300, 32, 20, UIKit.Yellow, TextAlignmentOptions.Center, false);
 
         // 무한의 탑
         UIKit.Btn(page, "Tower", "무한의 탑", 205, 660, 250, 84, 30, () => AskTower(d.towerFloor));

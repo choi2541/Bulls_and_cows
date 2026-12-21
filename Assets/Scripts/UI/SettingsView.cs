@@ -14,7 +14,7 @@ public static class SettingsView
         var d = SaveSystem.Data;
         var app = GameApp.Instance;
 
-        var t = UIKit.Btn(page, "Matchup", "타석 상성 화면: " + (d.showMatchup ? "켜짐" : "꺼짐"), 360, 175, 520, 70, 26, () =>
+        var t = UIKit.Btn(page, "Matchup", "상성 화면: " + (d.showMatchup ? "켜짐" : "꺼짐"), 200, 250, 310, 64, 22, () =>
         {
             d.showMatchup = !d.showMatchup;
             SaveSystem.Save();
@@ -22,12 +22,37 @@ public static class SettingsView
         });
         UIKit.SetStyle(t, d.showMatchup);
 
-        UIKit.Btn(page, "Prologue", "프롤로그 다시 보기", 360, 260, 520, 70, 26,
+        int diff = Balance.Difficulty;
+        var db = UIKit.Btn(page, "Difficulty", "난이도: " + Balance.DifficultyNames[diff] + "   (" + Balance.DifficultyInfo[diff] + ")",
+                           360, 165, 640, 64, 22, () =>
+        {
+            d.difficulty = (diff + 1) % Balance.DifficultyNames.Length;
+            SaveSystem.Save();
+            app.ShowTab(4);
+        });
+        UIKit.SetStyle(db, true);
+
+        // 언어: 한국어 화면에서는 한자가 안 보이므로 버튼 글자는 각 언어로만 쓴다
+        string langLabel = Loc.IsJapanese ? "言語: 日本語" : "언어: 한국어";
+        UIKit.Btn(page, "Lang", langLabel, 520, 250, 310, 64, 20, () =>
+        {
+            string next = Loc.IsJapanese ? Loc.Korean : Loc.Japanese;
+            if (!app.SetLanguage(next))
+            {
+                UIKit.Popup(app.Root, "일본어 폰트 없음", "Assets/Resources/Fonts 폴더에\nNotoSansJP-Regular.otf 를 넣어주세요", "확인", null);
+                return;
+            }
+            app.ShowTab(4);
+        });
+
+        UIKit.Btn(page, "Prologue", "프롤로그 다시 보기", 200, 335, 310, 64, 22,
                   () => app.ShowDialogue(StoryData.Prologue, () => app.ShowTab(4)));
 
-        UIKit.Btn(page, "Title", "타이틀 화면으로", 360, 345, 520, 70, 26, () => app.ShowTitle());
+        UIKit.Btn(page, "Tutorial", "튜토리얼 다시 보기", 520, 335, 310, 64, 22, () => app.ShowTutorial());
 
-        UIKit.Btn(page, "Reset", "데이터 초기화", 360, 430, 520, 70, 26, () =>
+        UIKit.Btn(page, "Title", "타이틀로", 200, 420, 310, 64, 22, () => app.ShowTitle());
+
+        UIKit.Btn(page, "Reset", "데이터 초기화", 520, 420, 310, 64, 22, () =>
         {
             UIKit.Popup(app.Root, "데이터 초기화", "코인, 선수, 스토리 진행이 전부 사라져요.\n(저장 슬롯은 그대로 남아요)\n정말 초기화할까요?", "초기화", () =>
             {

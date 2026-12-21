@@ -29,11 +29,11 @@ public abstract class AtBat
 
     protected float movementLeft;   // 구위: 지금 남아있는 안타 확률 감소
 
-    protected AtBat(PlayerCard batter, PlayerCard pitcher)
+    protected AtBat(PlayerCard batter, PlayerCard pitcher, int pitcherPenalty)
     {
         Batter = batter;
         Pitcher = pitcher;
-        E = AbilityRules.Compute(batter, pitcher);
+        E = AbilityRules.Compute(batter, pitcher, pitcherPenalty);
         movementLeft = E.movementCut;
     }
 
@@ -71,7 +71,7 @@ public abstract class AtBat
     {
         if (Over) return;
         if (Strikes >= 3) End(ResultKind.Out, "삼진 아웃!");
-        else if (Balls >= 4) End(ResultKind.Walk, "볼넷! 출루");
+        else if (Balls >= Balance.WalkBalls) End(ResultKind.Walk, "볼넷! 출루");
         else if (IsLastTry)
         {
             if (Strikes == 2 && Balls == 3)

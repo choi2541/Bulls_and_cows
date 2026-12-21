@@ -36,7 +36,11 @@ public static class TitleView
         UIKit.Label(page, "Sub", "4자리 숫자를 추리해서 안타를 쳐라!", 360, 712, 700, 50, 30, UIKit.White,
                     TMPro.TextAlignmentOptions.Center, false);
 
-        UIKit.Btn(page, "Start", "시작하기", 360, 860, 320, 96, 40, () => GameApp.Instance.ShowTab(0));
+        UIKit.Btn(page, "Start", "시작하기", 360, 860, 320, 96, 40, () =>
+        {
+            if (!SaveSystem.Data.tutorialDone) GameApp.Instance.ShowTutorial();   // 처음이면 튜토리얼부터
+            else GameApp.Instance.ShowTab(0);
+        });
 
         var d = SaveSystem.Data;
         UIKit.Label(page, "Record", "보유 코인 " + d.coins + "     전적 " + d.wins + "승 " + d.losses + "패 " + d.draws + "무",

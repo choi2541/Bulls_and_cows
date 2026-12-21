@@ -7,6 +7,7 @@ public class ResultInfo
     public bool firstClear;       // 스토리 경기를 처음 이겼나
     public bool storyComplete;    // 결승을 처음 이겼나
     public string note = "";
+    public bool seasonOver;       // 감독 모드: 시즌이 끝났나
 }
 
 public static class Rewards
@@ -46,6 +47,13 @@ public static class Rewards
                     }
                 }
                 else r.note = r.draw ? "비겼다... 이겨야 다음으로 갈 수 있어요" : "다시 도전해서 이기자!";
+                break;
+
+            case MatchMode.Manager:
+                if (r.win) r.coins = Balance.StoryWinCoins;
+                string msg;
+                r.seasonOver = Manager.AfterMatch(r.win, r.draw, out msg);
+                r.note = msg;
                 break;
 
             case MatchMode.Tower:

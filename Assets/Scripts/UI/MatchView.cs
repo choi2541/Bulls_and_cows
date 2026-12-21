@@ -21,6 +21,12 @@ public class MatchView : MonoBehaviour
     RectTransform matchupOverlay;
     bool skipWait;
 
+    // 투수 컨디션 / 교체
+    int myPitcherIdx, aiPitcherIdx;
+    readonly Dictionary<string, PitcherCondition> cond = new Dictionary<string, PitcherCondition>();
+    TextMeshProUGUI condText;
+    Button changePitcherButton;
+
     // 일시 정지
     RectTransform pauseOverlay;
     Button matchupToggle;
@@ -29,7 +35,7 @@ public class MatchView : MonoBehaviour
     // 공통
     TextMeshProUGUI inningText, scoreText, matchupText;
     readonly Image[] baseImgs = new Image[3];
-    readonly Image[] ballDots = new Image[3];
+    readonly Image[] ballDots = new Image[Balance.WalkBalls - 1];
     readonly Image[] strikeDots = new Image[2];
     readonly Image[] outDots = new Image[2];
     Button padButton, clearButton, okButton;
@@ -86,6 +92,15 @@ public class MatchView : MonoBehaviour
         BuildRouletteOverlay(page);
         BuildPauseOverlay(page);   // 맨 마지막에 만들어야 다른 화면보다 위에 뜬다
 
+        BuildPitcherInfo(page);
+        foreach (var pc in MatchSetup.myPitchers)
+        {
+            var c0 = Cond(pc);
+            c0.stamina = MatchSetup.MyStartStamina;
+            c0.mental = MatchSetup.MyStartMental;
+        }
+        foreach (var pc in MatchSetup.aiPitchers) Cond(pc);
+
         var r = MatchSetup.resume;
         MatchSetup.resume = null;
         if (r != null && r.active)
@@ -96,6 +111,9 @@ public class MatchView : MonoBehaviour
             aiIdx = r.aiIdx;
             myHits = r.myHits;
             for (int i = 0; i < r.controlIds.Count && i < r.controlCounts.Count; i++) controlUsed[r.controlIds[i]] = r.controlCounts[i];
+            myPitcherIdx = Mathf.Clamp(r.myPitcherIdx, 0, MatchSetup.myPitchers.Count - 1);
+            aiPitcherIdx = Mathf.Clamp(r.aiPitcherIdx, 0, MatchSetup.aiPitchers.Count - 1);
+            if (r.conditions != null) foreach (var c in r.conditions) if (c != null && c.id != null) cond[c.id] = c;
             StartCoroutine(ResumeBall());
         }
         else
@@ -269,7 +287,7 @@ public class MatchView : MonoBehaviour
                 AfterBatAction();
                 return;
             }
-            timerText.text = Mathf.CeilToInt(bat.TimeLeft) + "초";
+            UIKit.SetText(timerText, TimerLabel());
         }
 
         for (int i = 0; i <= 9; i++)
@@ -297,8 +315,8 @@ public class MatchView : MonoBehaviour
                 bool pairUsed = input.Length != new HashSet<char>(input).Count;
                 if (!pit.allowDuplicate || pairUsed)
                 {
-                    pitStatus.text = UIKit.Colored(pit.allowDuplicate ? "제구: 같은 숫자는 한 쌍만 가능해요!"
-                                                                       : "같은 숫자는 쓸 수 없어요!", UIKit.Red);
+                    UIKit.SetText(pitStatus, UIKit.Colored(pit.allowDuplicate ? "제구: 같은 숫자는 한 쌍만 가능해요!"
+                                                                       : "같은 숫자는 쓸 수 없어요!", UIKit.Red));
                     return;
                 }
             }
@@ -314,7 +332,7 @@ public class MatchView : MonoBehaviour
             string msg = bat.Submit(input);
             if (msg != null)
             {
-                batStatus.text = UIKit.Colored(msg, UIKit.Red);
+                UIKit.SetText(batStatus, UIKit.Colored(msg, UIKit.Red));
                 if (msg.StartsWith("이미")) input = "";
                 RefreshDigits();
                 return;
@@ -327,12 +345,12 @@ public class MatchView : MonoBehaviour
             string msg = pit.TrySetSecret(input);
             if (msg != null)
             {
-                pitStatus.text = UIKit.Colored(msg, UIKit.Red);
+                UIKit.SetText(pitStatus, UIKit.Colored(msg, UIKit.Red));
                 return;
             }
             if (pit.UsedDuplicate) UseControl(pit.Pitcher);
             phase = Phase.Busy;
-            pitStatus.text = "AI가 추리 중...";
+            UIKit.SetText(pitStatus, "AI가 추리 중...");
             RefreshAll();
             StartCoroutine(AILoop());
         }
@@ -372,6 +390,9 @@ public class MatchView : MonoBehaviour
         m.controlIds = new List<string>(controlUsed.Keys);
         m.controlCounts = new List<int>();
         foreach (var id in m.controlIds) m.controlCounts.Add(controlUsed[id]);
+        m.myPitcherIdx = myPitcherIdx;
+        m.aiPitcherIdx = aiPitcherIdx;
+        m.conditions = new List<PitcherCondition>(cond.Values);
         m.active = true;
         SaveSystem.Save();
     }
@@ -399,7 +420,7 @@ public class MatchView : MonoBehaviour
 
     PlayerCard CurrentPitcher()
     {
-        return MatchSetup.PitcherFor(state.PlayerBatting ? MatchSetup.aiPitchers : MatchSetup.myPitchers, state.Inning);
+        return state.PlayerBatting ? MatchSetup.aiPitchers[aiPitcherIdx] : MatchSetup.myPitchers[myPitcherIdx];
     }
 
     int ControlUsesLeft(PlayerCard p)
@@ -420,23 +441,35 @@ public class MatchView : MonoBehaviour
     {
         phase = Phase.Busy;
         input = "";
+        // AI 감독: 상대 투수가 지치거나 흔들리면 교체
+        if (state.PlayerBatting && Condition.AIShouldChange(Cond(CurrentPitcher())) && aiPitcherIdx + 1 < MatchSetup.aiPitchers.Count)
+        {
+            var old = CurrentPitcher();
+            Cond(old).retired = true;
+            aiPitcherIdx++;
+            var now = CurrentPitcher();
+            RefreshAll();
+            yield return ShowOverlay("상대 투수 교체", now.name, old.name + " (" + Condition.Line(Cond(old)) + ")  내려감", 1.6f);
+        }
+
         SaveProgress();
         PlayerCard b = CurrentBatter();
         PlayerCard p = CurrentPitcher();
-        var e = AbilityRules.Compute(b, p);
+        int penalty = Condition.Penalty(Cond(p));
+        var e = AbilityRules.Compute(b, p, penalty);
 
         if (state.PlayerBatting)
         {
             // AI 제구 투수는 쓸 수 있으면 절반 확률로 같은 숫자를 섞는다
             bool dup = e.control && ControlUsesLeft(p) > 0 && Random.value < 0.5f;
             if (dup) UseControl(p);
-            bat = new BatterTurn(b, p, dup);
+            bat = new BatterTurn(b, p, dup, penalty);
             pit = null;
             Debug.Log("정답(테스트용): " + bat.Answer);
         }
         else
         {
-            pit = new PitcherTurn(b, p, MatchSetup.aiSmartness, ControlUsesLeft(p) > 0);
+            pit = new PitcherTurn(b, p, MatchSetup.aiSmartness, ControlUsesLeft(p) > 0, penalty);
             bat = null;
         }
         RefreshAll();
@@ -446,12 +479,12 @@ public class MatchView : MonoBehaviour
 
         if (bat != null)
         {
-            batStatus.text = PitcherIntro(bat);
+            UIKit.SetText(batStatus, PitcherIntro(bat));
             phase = Phase.Batting;
         }
         else
         {
-            pitStatus.text = "비밀 숫자 4자리를 정하세요" + (pit.allowDuplicate ? " (제구: 같은 숫자 한 쌍 OK)" : "");
+            UIKit.SetText(pitStatus, "비밀 숫자 4자리를 정하세요" + (pit.allowDuplicate ? " (제구: 같은 숫자 한 쌍 OK)" : ""));
             phase = Phase.PitchInput;
         }
         RefreshAll();
@@ -460,7 +493,7 @@ public class MatchView : MonoBehaviour
     static string PitcherIntro(BatterTurn turn)
     {
         var e = turn.E;
-        if (e.velocity) return UIKit.Colored("상대 투수 구속! 타이머 " + (int)turn.TimeLimit + "초", UIKit.Red);
+        if (e.velocity && turn.TimeLimit > 0f) return UIKit.Colored("상대 투수 구속! 타이머 " + (int)turn.TimeLimit + "초", UIKit.Red);
         if (e.control) return UIKit.Colored("상대 투수 제구! 정답에 같은 숫자가 있을 수 있어요", UIKit.Red);
         if (e.movementCut > 0) return UIKit.Colored("상대 투수 구위! 안타 확률 -" + (int)e.movementCut + "%", UIKit.Red);
         return "4자리 숫자를 추리하세요";
@@ -506,6 +539,7 @@ public class MatchView : MonoBehaviour
         if (ab.AwaitingRoulette) yield return SpinRoulette(ab);
 
         bool mine = ab == bat;
+        Condition.AfterAtBat(Cond(ab.Pitcher), ab);
         if (mine) myIdx++; else aiIdx++;
         if (mine && IsHit(ab.Result)) myHits++;
 
@@ -518,8 +552,8 @@ public class MatchView : MonoBehaviour
         }
 
         Color c = ab.Result == ResultKind.Out ? UIKit.Red : UIKit.Yellow;
-        if (mine) batStatus.text = UIKit.Colored(ab.ResultText, c);
-        else pitStatus.text = UIKit.Colored(ab.ResultText, c);
+        if (mine) UIKit.SetText(batStatus, UIKit.Colored(ab.ResultText, c));
+        else UIKit.SetText(pitStatus, UIKit.Colored(ab.ResultText, c));
         RefreshAll();
 
         yield return new WaitForSeconds(Balance.ResultDelay);
@@ -545,9 +579,9 @@ public class MatchView : MonoBehaviour
 
     IEnumerator ShowOverlay(string top, string main, string sub, float seconds)
     {
-        changeTop.text = top;
-        changeMain.text = main;
-        changeSub.text = sub;
+        UIKit.SetText(changeTop, top);
+        UIKit.SetText(changeMain, main);
+        UIKit.SetText(changeSub, sub);
         changeOverlay.gameObject.SetActive(true);
         yield return new WaitForSeconds(seconds);
         changeOverlay.gameObject.SetActive(false);
@@ -657,15 +691,15 @@ public class MatchView : MonoBehaviour
             float a = (step * i + step / 2f) * Mathf.Deg2Rad;
             var label = UIKit.Local(wheel, "Label" + i, Mathf.Sin(a) * 160f, Mathf.Cos(a) * 160f, 120, 40);
             label.localRotation = Quaternion.Euler(0, 0, -(step * i + step / 2f));
-            string name = slots[i] == ResultKind.Out ? "아웃" : Names.Result(slots[i]).TrimEnd('!');
+            string name = Loc.Tr(slots[i] == ResultKind.Out ? "아웃" : Names.Result(slots[i])).TrimEnd('!');   // 번역한 뒤에 ! 를 뗀다
             UIKit.Text(label, name, 28, UIKit.Ink);
         }
         UIKit.DotLocal(wheel, "Hub", 0, 0, 84, UIKit.Cream);
 
-        rouletteNotes.text = ab.WheelNotes.Count > 0
+        UIKit.SetText(rouletteNotes, ab.WheelNotes.Count > 0
             ? "타석 내용이 칸에 반영됐어요\n" + string.Join("\n", ab.WheelNotes.ToArray())
-            : "기본 룰렛: 아웃 4 / 안타 2 / 2루타 1 / 볼넷 1";
-        rouletteResult.text = "";
+            : "기본 룰렛: 아웃 4 / 안타 2 / 2루타 1 / 볼넷 1");
+        UIKit.SetText(rouletteResult, "");
         rouletteOverlay.gameObject.SetActive(true);
 
         yield return new WaitForSeconds(0.8f);
@@ -683,11 +717,85 @@ public class MatchView : MonoBehaviour
         wheel.localRotation = Quaternion.Euler(0, 0, target);
 
         ResultKind k = slots[pick];
-        rouletteResult.text = UIKit.Colored(k == ResultKind.Out ? "아웃..." : Names.Result(k), KindColor(k));
+        UIKit.SetText(rouletteResult, UIKit.Colored(k == ResultKind.Out ? "아웃..." : Names.Result(k), KindColor(k)));
         yield return new WaitForSeconds(1.5f);
 
         rouletteOverlay.gameObject.SetActive(false);
         ab.FinishRoulette(pick);
+    }
+
+    // =========================================================
+    // 투수 컨디션 / 교체
+    // =========================================================
+
+    PitcherCondition Cond(PlayerCard p)
+    {
+        PitcherCondition c;
+        if (!cond.TryGetValue(p.id, out c))
+        {
+            c = new PitcherCondition(p.id);
+            cond[p.id] = c;
+        }
+        return c;
+    }
+
+    void BuildPitcherInfo(RectTransform page)
+    {
+        // 초록 경기장 위에서도 잘 보이게 어두운 바탕을 깐다
+        var condBg = UIKit.Node(page, "ConditionBg", 160, 250, 272, 64);
+        UIKit.Fill(condBg, new Color(0.04f, 0.07f, 0.14f, 0.82f));
+        condText = UIKit.Label(page, "Condition", "", 164, 250, 256, 60, 20, UIKit.White, TextAlignmentOptions.Left, false);
+        changePitcherButton = UIKit.Btn(page, "ChangePitcher", "투수 교체", 595, 250, 150, 50, 22, OpenPitcherPicker);
+        UIKit.SetVisible(changePitcherButton, false);
+    }
+
+    bool HasReliever()
+    {
+        for (int i = 0; i < MatchSetup.myPitchers.Count; i++)
+            if (i != myPitcherIdx && !Cond(MatchSetup.myPitchers[i]).retired) return true;
+        return false;
+    }
+
+    void OpenPitcherPicker()
+    {
+        if (phase != Phase.PitchInput || pit == null || pit.SecretSet) return;
+        var root = GameApp.Instance.Root;
+        var box = UIKit.Page(root, "PitcherPicker");
+        GameObject go = box.gameObject;
+        UIKit.Background(box, new Color(0, 0, 0, 0.8f), true);
+        UIKit.Box(box, "Box", 360, 640, 620, 560, UIKit.Panel, UIKit.Yellow, 6, true);
+        UIKit.Label(box, "Title", "투수 교체", 360, 410, 560, 56, 40, UIKit.Yellow);
+        UIKit.Label(box, "Info", "내려간 투수는 이번 경기에 다시 못 나와요", 360, 462, 560, 34, 20, UIKit.Dim);
+
+        var batter = CurrentBatter();
+        int row = 0;
+        for (int i = 0; i < MatchSetup.myPitchers.Count; i++)
+        {
+            if (i == myPitcherIdx) continue;
+            var pc = MatchSetup.myPitchers[i];
+            var c = Cond(pc);
+            if (c.retired) continue;
+            int idx = i;
+            var m = AbilityRules.Of(batter, pc);
+            string mu = m == Matchup.PitcherAdvantage ? "  상성 우위!" : (m == Matchup.BatterAdvantage ? "  상성 열세" : "");
+            UIKit.Btn(box, "Pick" + i, pc.name + " [" + pc.Label + "]   " + Condition.Line(c) + mu, 360, 530 + row * 86, 560, 74, 22, () =>
+            {
+                Object.Destroy(go);
+                ChangeMyPitcher(idx);
+            });
+            row++;
+        }
+        UIKit.Btn(box, "Cancel", "취소", 360, 840, 220, 70, 26, () => Object.Destroy(go));
+    }
+
+    void ChangeMyPitcher(int idx)
+    {
+        if (phase != Phase.PitchInput) return;
+        Cond(CurrentPitcher()).retired = true;
+        myPitcherIdx = idx;
+        input = "";
+        StopAllCoroutines();
+        StartCoroutine(NextBatter());   // 같은 타자를 새 투수로 다시 상대한다
     }
 
     // =========================================================
@@ -767,16 +875,21 @@ public class MatchView : MonoBehaviour
 
     void RefreshAll()
     {
-        inningText.text = state.InningLabel + "   (나: " + (state.playerFirst ? "선공" : "후공") + ")";
-        scoreText.text = "나  " + state.MyScore + "  :  " + state.AiScore + "  AI";
+        UIKit.SetText(inningText, state.InningLabel + "   (나: " + (state.playerFirst ? "선공" : "후공") + ")");
+        UIKit.SetText(scoreText, "나  " + state.MyScore + "  :  " + state.AiScore + "  AI");
 
         bool batting = state.PlayerBatting;
         PlayerCard p = CurrentPitcher();
         PlayerCard b = CurrentBatter();
         int order = (batting ? myIdx : aiIdx) % Team.LineupSize + 1;
-        matchupText.text = "투수 " + p.name + " [" + p.Label + "]    " + order + "번 " + b.name + " [" + b.Label + "]";
+        UIKit.SetText(matchupText, "투수 " + p.name + " [" + p.Label + "]    " + order + "번 " + b.name + " [" + b.Label + "]");
 
         for (int i = 0; i < 3; i++) baseImgs[i].color = state.bases[i] ? UIKit.Yellow : UIKit.White;
+
+        var pc = Cond(p);
+        string who = batting ? "상대 투수 " : "내 투수 ";
+        UIKit.SetText(condText, UIKit.Colored(who + p.name + "\n" + Condition.Line(pc), Condition.ColorOf(pc)));
+        UIKit.SetVisible(changePitcherButton, !batting && phase == Phase.PitchInput && pit != null && !pit.SecretSet && HasReliever());
 
         AtBat ab = batting ? (AtBat)bat : pit;
         int balls = ab != null ? ab.Balls : 0;
@@ -787,15 +900,15 @@ public class MatchView : MonoBehaviour
 
         if (bat != null)
         {
-            timerText.text = phase == Phase.Batting ? Mathf.CeilToInt(bat.TimeLeft) + "초" : "";
+            UIKit.SetText(timerText, phase == Phase.Batting ? TimerLabel() : "");
             string hint = bat.ContactHint;
-            hintText.text = hint != null ? UIKit.Colored("컨택 힌트   " + hint, UIKit.Green) : "";
-            batLog.text = LastLines(bat.Log);
+            UIKit.SetText(hintText, hint != null ? UIKit.Colored("컨택 힌트   " + hint, UIKit.Green) : "");
+            UIKit.SetText(batLog, LastLines(bat.Log));
         }
         if (pit != null)
         {
-            pitLog.text = LastLines(pit.Log);
-            pitCount.text = "AI 시도 " + pit.Tries + "/" + Balance.MaxTries;
+            UIKit.SetText(pitLog, LastLines(pit.Log));
+            UIKit.SetText(pitCount, "AI 시도 " + pit.Tries + "/" + Balance.MaxTries);
         }
 
         bool canInput = phase != Phase.Busy;
@@ -825,11 +938,17 @@ public class MatchView : MonoBehaviour
     {
         for (int i = 0; i < 4; i++)
         {
-            row.texts[i].text = i < s.Length ? s[i].ToString() : "";
+            UIKit.SetText(row.texts[i], i < s.Length ? s[i].ToString() : "");
             row.texts[i].color = locked ? UIKit.Ink : UIKit.White;
             row.faces[i].color = locked ? UIKit.Cream : UIKit.Panel;
             row.cursors[i].SetActive(showCursor && i == s.Length);
         }
+    }
+
+    string TimerLabel()
+    {
+        if (bat == null) return "";
+        return bat.TimeLimit <= 0f ? "--" : Mathf.CeilToInt(bat.TimeLeft) + "초";
     }
 
     static void SetLights(Image[] dots, int on, Color color)

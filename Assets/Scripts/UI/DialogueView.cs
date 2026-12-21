@@ -71,8 +71,8 @@ public class DialogueView : MonoBehaviour
         if (index >= lines.Length) { Finish(); return; }
         var l = lines[index];
         nameBox.SetActive(!string.IsNullOrEmpty(l.speaker));
-        speaker.text = l.speaker;
-        body.text = l.text;
+        UIKit.SetText(speaker, l.speaker);
+        UIKit.SetText(body, l.text);
     }
 
     void Finish()

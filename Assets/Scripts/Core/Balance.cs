@@ -5,7 +5,25 @@ public static class Balance
     // ===== 타석 =====
     public const int Digits = 4;                // 숫자 자릿수
     public const int MaxTries = 5;              // 타석당 시도 횟수
-    public const float DefaultTimeLimit = 20f;  // 기본 타이머(초)
+    public const float DefaultTimeLimit = 20f;  // 기본 타이머(초) = 어려움 기준
+    public const int WalkBalls = 5;             // 볼넷이 되는 볼 개수 (5번 다 볼이어야 볼넷)
+
+    // ===== 난이도 (0 쉬움, 1 보통, 2 어려움) =====
+    public static readonly string[] DifficultyNames = { "초급", "중급", "고급" };
+    public static readonly float[] TimeLimitByDifficulty = { 0f, 30f, 20f };   // 0 = 타이머 없음
+    public static readonly float[] AISmartAddByDifficulty = { -0.15f, 0f, 0.1f };
+    public static readonly float[] AIHitByDifficulty = { 40f, 50f, 60f };
+    public static readonly string[] DifficultyInfo =
+    {
+        "제한 시간 없음",
+        "제한 시간 30초",
+        "제한 시간 20초"
+    };
+
+    public static int Difficulty { get { return SaveSystem.Data == null ? 1 : UnityEngine.Mathf.Clamp(SaveSystem.Data.difficulty, 0, 2); } }
+    public static float BaseTimeLimit { get { return TimeLimitByDifficulty[Difficulty]; } }
+    public static float AIHit { get { return AIHitByDifficulty[Difficulty]; } }
+    public static float AISmartAdd { get { return AISmartAddByDifficulty[Difficulty]; } }
     public const int MaxDuplicateWarnings = 3;  // 같은 숫자 다시 냈을 때 봐주는 횟수
 
     // ===== 판정 확률(%) =====

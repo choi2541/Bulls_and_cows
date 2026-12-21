@@ -3,25 +3,32 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
+// 선수단 (보유 카드 + 15인 엔트리). 내 구단과 감독 모드 학교가 같은 모양을 쓴다
+[Serializable]
+public class TeamData
+{
+    public List<PlayerCard> cards = new List<PlayerCard>();
+    public List<string> lineup = new List<string>();    // 타순 9명 (카드 id)
+    public List<string> bench = new List<string>();     // 후보 3명
+    public List<string> pitchers = new List<string>();  // 투수 3명 (선발, 중계, 마무리)
+}
+
 // 저장되는 데이터
 [Serializable]
-public class SaveData
+public class SaveData : TeamData
 {
     public int coins = Balance.StartCoins;
     public int wins;
     public int losses;
     public int draws;
 
-    public List<PlayerCard> cards = new List<PlayerCard>();
-    public List<string> lineup = new List<string>();    // 타순 9명 (카드 id)
-    public List<string> bench = new List<string>();     // 후보 3명
-    public List<string> pitchers = new List<string>();  // 투수 3명 (선발, 중계, 마무리)
-
     public bool prologueSeen;
+    public bool tutorialDone;
     public int storyCleared;        // 클리어한 스토리 경기 수
     public int towerFloor = 1;      // 다음에 도전할 층
     public int towerBest;           // 최고 기록
 
+    public int difficulty = 1;      // 0 쉬움, 1 보통, 2 어려움
     public bool showMatchup = true; // 타석마다 상성 화면 보기
 
     public string questDate = "";
@@ -30,6 +37,7 @@ public class SaveData
 
     public string savedAt = "";                 // 슬롯에 저장한 시각
     public MatchSave match = new MatchSave();   // 진행 중인 경기 (이어하기)
+    public ManagerSave manager = new ManagerSave(); // 감독 모드
 }
 
 // 진행 중인 경기 저장 (타석이 시작될 때마다 자동 저장)
@@ -61,6 +69,9 @@ public class MatchSave
     public int myHits;
     public List<string> controlIds = new List<string>();   // 제구 투수별 같은 숫자 쓴 횟수
     public List<int> controlCounts = new List<int>();
+    public int myPitcherIdx;
+    public int aiPitcherIdx;
+    public List<PitcherCondition> conditions = new List<PitcherCondition>();
 
     // 홈 화면 안내용 한 줄
     public string Summary()
@@ -69,7 +80,7 @@ public class MatchSave
         foreach (int r in awayRuns) away += r;
         foreach (int r in homeRuns) home += r;
         int me = playerFirst ? away : home, ai = playerFirst ? home : away;
-        return opponentName + " 전  " + inning + "회 " + (isTop ? "초" : "말") + "  나 " + me + " : " + ai;
+        return opponentName + " 전  " + inning + (isTop ? "회 초" : "회 말") + "  나 " + me + " : " + ai;
     }
 }
 
@@ -178,6 +189,8 @@ public static class SaveSystem
         if (d.questDate == null) d.questDate = "";
         if (d.savedAt == null) d.savedAt = "";
         if (d.match == null) d.match = new MatchSave();
+        if (d.manager == null) d.manager = new ManagerSave();
+        Manager.Fix(d.manager);
         foreach (var c in d.cards)
             if (c.trained == null || c.trained.Length != 3) c.trained = new int[3];
 

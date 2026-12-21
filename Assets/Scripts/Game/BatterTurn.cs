@@ -14,7 +14,8 @@ public class BatterTurn : AtBat
     int duplicateWarnings;
 
     // useDuplicate: 상대 제구 투수가 이번 타석에 같은 숫자를 쓰는지
-    public BatterTurn(PlayerCard batter, PlayerCard pitcher, bool useDuplicate) : base(batter, pitcher)
+    public BatterTurn(PlayerCard batter, PlayerCard pitcher, bool useDuplicate, int pitcherPenalty = 0)
+        : base(batter, pitcher, pitcherPenalty)
     {
         Answer = Rules.GenerateAnswer(useDuplicate);
         UsedDuplicate = useDuplicate;
@@ -52,6 +53,7 @@ public class BatterTurn : AtBat
     public bool Tick(float dt)
     {
         if (Over || AwaitingRoulette) return false;
+        if (TimeLimit <= 0f) return false;   // 쉬움: 타이머 없음
         TimeLeft -= dt;
         if (TimeLeft > 0) return false;
         TimeLeft = 0;
@@ -186,7 +188,7 @@ public class BatterTurn : AtBat
         else
         {
             AddLine(input, 1, b, "볼넷! 즉시 출루");
-            Balls = 4;
+            Balls = Balance.WalkBalls;
         }
         return true;
     }

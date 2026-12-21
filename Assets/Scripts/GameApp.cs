@@ -13,6 +13,10 @@ public class GameApp : MonoBehaviour
 
     public static GameApp Instance { get; private set; }
 
+    // 일본어 폰트: Assets/Resources/Fonts/NotoSansJP-Regular.otf 를 게임 중에 불러와서 만든다
+    TMP_FontAsset japaneseFont;
+    public bool HasJapaneseFont { get { return japaneseFont != null; } }
+
     RectTransform root;
     GameObject current;
     CanvasScaler scaler;
@@ -36,7 +40,10 @@ public class GameApp : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        UIKit.Font = font;
+        Loc.Load();
+        LoadJapaneseFont();
+        if (Loc.IsJapanese && japaneseFont == null) Loc.SetLang(Loc.Korean);
+        ApplyFont();
         if (font == null)
             Debug.LogWarning("한글 폰트가 연결되지 않았어요. 메뉴 Tools > 숫자야구 > 메인 씬 만들기 를 다시 실행하세요.");
 
@@ -45,6 +52,31 @@ public class GameApp : MonoBehaviour
         QuestSystem.Refresh();
         BuildCanvas();
         ShowTitle();
+    }
+
+    void LoadJapaneseFont()
+    {
+        var src = Resources.Load<Font>("Fonts/NotoSansJP-Regular");
+        if (src == null) return;
+        japaneseFont = TMP_FontAsset.CreateFontAsset(src);       // 필요한 글자를 그때그때 그리는 폰트
+        if (japaneseFont == null) return;
+        japaneseFont.isMultiAtlasTexturesEnabled = true;
+        // 일본어 폰트에 없는 한글(선수 이름 등)은 한글 폰트로
+        if (font != null) japaneseFont.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset> { font };
+    }
+
+    void ApplyFont()
+    {
+        UIKit.Font = Loc.IsJapanese && japaneseFont != null ? japaneseFont : font;
+    }
+
+    // 언어 바꾸기. 일본어 폰트가 없으면 false
+    public bool SetLanguage(string lang)
+    {
+        if (lang == Loc.Japanese && japaneseFont == null) return false;
+        Loc.SetLang(lang);
+        ApplyFont();
+        return true;
     }
 
     void BuildCanvas()
@@ -114,6 +146,8 @@ public class GameApp : MonoBehaviour
     // 0 홈, 1 구단, 2 선수, 3 뽑기, 4 설정
     public void ShowTab(int tab)
     {
+        Team.Target = null;             // 탭 화면은 항상 내 구단
+        LineupView.managerMode = false;
         switch (tab)
         {
             case 1: Open(LineupView.Build(root)); break;
@@ -122,6 +156,30 @@ public class GameApp : MonoBehaviour
             case 4: Open(SettingsView.Build(root)); break;
             default: Open(HomeView.Build(root)); break;
         }
+    }
+
+    public void ShowTutorial() { Open(TutorialView.Build(root)); }
+
+    // ===== 감독 모드 =====
+
+    public void ShowManager()
+    {
+        Team.Target = null;
+        LineupView.managerMode = false;
+        Open(ManagerView.Build(root));
+    }
+
+    public void ShowManagerLineup()
+    {
+        LineupView.managerMode = true;
+        Team.Target = Manager.M;
+        Open(LineupView.Build(root));
+    }
+
+    public void StartManagerMatch()
+    {
+        MatchSetup.PrepareManager();
+        ShowMatch();
     }
 
     // ===== 모드 시작 =====

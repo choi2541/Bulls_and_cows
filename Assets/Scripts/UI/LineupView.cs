@@ -11,6 +11,7 @@ public static class LineupView
     static string pickedCard;           // 목록에서 누른 선수
     static int pickedSlot = -1;         // 위에서 누른 자리
     static readonly CardFilter filter = new CardFilter();
+    public static bool managerMode;     // 감독 모드 학교 선수단 편성 중
 
     static readonly string[] ModeNames = { "타선 짜기", "후보 짜기", "투수 짜기" };
     static readonly string[] PitcherSlotNames = { "1회 선발", "2회 중계", "3회~ 마무리" };
@@ -21,7 +22,7 @@ public static class LineupView
     {
         var page = UIKit.Page(root, "LineupView");
         UIKit.Background(page, UIKit.BG);
-        UIKit.TopBar(page, "구단 편성");
+        UIKit.TopBar(page, managerMode ? "학교 선수단 편성" : "구단 편성");
 
         // 모드 버튼
         for (int i = 0; i < 3; i++)
@@ -52,11 +53,17 @@ public static class LineupView
         filter.BuildBar(page, 650, pitcher ? CardFilter.PitcherAbilities : CardFilter.BatterAbilities, true, Refresh);
         BuildPool(page, pitcher);
 
-        UIKit.TabBar(page, 1);
+        if (managerMode)
+            UIKit.Btn(page, "Back", "감독실로", 360, 1215, 400, 80, 30, () => GameApp.Instance.ShowManager());
+        else UIKit.TabBar(page, 1);
         return page.gameObject;
     }
 
-    static void Refresh() { GameApp.Instance.ShowTab(1); }
+    static void Refresh()
+    {
+        if (managerMode) GameApp.Instance.ShowManagerLineup();
+        else GameApp.Instance.ShowTab(1);
+    }
     static void ClearPick() { pickedCard = null; pickedSlot = -1; }
 
     // ===== 위: 자리 =====
@@ -159,7 +166,16 @@ public static class LineupView
     // 이 선수가 지금 어디에 있나 (목록 왼쪽에 표시)
     static string WhereIs(string id)
     {
-        var d = SaveSystem.Data;
+        string w = Where(id);
+        if (!managerMode) return w;
+        var c = Team.Find(id);
+        string year = c != null && c.schoolYear > 0 ? c.schoolYear + "학년" : "";
+        return w == "" ? year : w + " " + year;
+    }
+
+    static string Where(string id)
+    {
+        TeamData d = managerMode ? (TeamData)Manager.M : SaveSystem.Data;
         int i = d.lineup.IndexOf(id);
         if (i >= 0) return (i + 1) + "번";
         if (d.bench.Contains(id)) return "후보";

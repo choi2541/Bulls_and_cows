@@ -124,6 +124,12 @@ public static class UIKit
         return inner;
     }
 
+    // 이미 만든 글자 바꾸기 (언어 설정 반영)
+    public static void SetText(TMP_Text t, string text)
+    {
+        if (t != null) t.text = Loc.Tr(text);
+    }
+
     // 글자
     public static TextMeshProUGUI Text(RectTransform rt, string text, float size, Color color,
                                        TextAlignmentOptions align = TextAlignmentOptions.Center, bool bold = true)
@@ -136,7 +142,7 @@ public static class UIKit
         }
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
         if (Font != null) t.font = Font;
-        t.text = text;
+        t.text = Loc.Tr(text);
         t.fontSize = size;
         t.color = color;
         t.alignment = align;
@@ -202,7 +208,7 @@ public static class UIKit
     public static void SetLabel(Button b, string text)
     {
         var s = b.GetComponent<ButtonStyle>();
-        if (s != null) s.label.text = text;
+        if (s != null) s.label.text = Loc.Tr(text);
     }
 
     // 동그라미

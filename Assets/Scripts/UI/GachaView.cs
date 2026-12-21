@@ -68,7 +68,7 @@ public class GachaView : MonoBehaviour
         d.cards.AddRange(cards);
         Team.Validate(d);
         SaveSystem.Save();
-        coinText.text = d.coins.ToString();
+        UIKit.SetText(coinText, d.coins.ToString());
         StartCoroutine(Reveal(cards, premium));
     }
 

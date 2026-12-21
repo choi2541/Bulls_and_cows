@@ -9,17 +9,19 @@ public static class Team
     public const int LineupSize = 9;
     public const int BenchSize = 3;
     public const int PitcherSize = 3;
-    public static readonly string[] Positions = { "중견", "2루", "우익", "1루", "지명", "3루", "좌익", "포수", "유격" };
+    public static readonly string[] Positions = { "중견수", "2루수", "우익수", "1루수", "지명", "3루수", "좌익수", "포수", "유격수" };
     public static readonly string[] PitcherRoles = { "선발", "중계", "마무리" };
 
-    static SaveData D { get { return SaveSystem.Data; } }
+    // 지금 편성 중인 선수단. null이면 내 구단(뽑기 카드), 감독 모드에서는 학교 선수단
+    public static TeamData Target;
+    static TeamData D { get { return Target ?? SaveSystem.Data; } }
 
     public static PlayerCard Find(string id)
     {
         return Find(D, id);
     }
 
-    static PlayerCard Find(SaveData d, string id)
+    static PlayerCard Find(TeamData d, string id)
     {
         return d.cards.FirstOrDefault(c => c.id == id);
     }
@@ -29,7 +31,7 @@ public static class Team
         return Slots(D, kind);
     }
 
-    static List<string> Slots(SaveData d, SlotKind kind)
+    static List<string> Slots(TeamData d, SlotKind kind)
     {
         if (kind == SlotKind.Lineup) return d.lineup;
         if (kind == SlotKind.Bench) return d.bench;
@@ -49,13 +51,14 @@ public static class Team
     static int Score(PlayerCard c)
     {
         int s = (int)c.CardGrade * 10;
+        if (c.prospect) s += 3;
         if (c.dual) s += 5;
         if (c.MainAbility == AbilityType.None) s -= 5;
         return s;
     }
 
     // 등급 높은 순으로 자동 편성
-    public static void AutoLineup(SaveData d)
+    public static void AutoLineup(TeamData d)
     {
         var batters = d.cards.Where(c => !c.isPitcher).OrderByDescending(Score).ToList();
         var pitchers = d.cards.Where(c => c.isPitcher).OrderByDescending(Score).ToList();
@@ -71,7 +74,7 @@ public static class Team
     }
 
     // 없어진 카드는 빼고, 빈자리는 남는 카드나 연습생으로 채움
-    public static void Validate(SaveData d)
+    public static void Validate(TeamData d)
     {
         foreach (SlotKind k in new[] { SlotKind.Lineup, SlotKind.Bench, SlotKind.Pitcher })
         {
@@ -97,7 +100,7 @@ public static class Team
         Fill(d, SlotKind.Pitcher, PitcherSize, true);
     }
 
-    static void Fill(SaveData d, SlotKind kind, int size, bool pitcher)
+    static void Fill(TeamData d, SlotKind kind, int size, bool pitcher)
     {
         var slots = Slots(d, kind);
         while (slots.Count > size) slots.RemoveAt(slots.Count - 1);

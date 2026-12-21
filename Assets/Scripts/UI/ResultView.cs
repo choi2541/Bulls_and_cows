@@ -64,6 +64,10 @@ public static class ResultView
                 }
                 break;
 
+            case MatchMode.Manager:
+                UIKit.Btn(page, "Office", info.seasonOver ? "시즌 결과 보기" : "감독실로", 360, 1080, 360, 100, 34, () => app.ShowManager());
+                break;
+
             case MatchMode.Tower:
                 if (info.win)
                     UIKit.Btn(page, "Next", "다음 층", 200, 1080, 260, 96, 32, () => app.StartTower(MatchSetup.towerFloor + 1));

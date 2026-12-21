@@ -100,7 +100,7 @@ public class SelectView : MonoBehaviour
         {
             for (int i = 0; i < g.buttons.Count; i++)
                 UIKit.SetStyle(g.buttons[i], i == g.selected);
-            g.desc.text = g.selected >= 0 ? g.descriptions[g.selected] : "";
+            UIKit.SetText(g.desc, g.selected >= 0 ? g.descriptions[g.selected] : "");
             if (g.selected < 0) allChosen = false;
         }
         UIKit.SetStyle(playButton, false, !allChosen);

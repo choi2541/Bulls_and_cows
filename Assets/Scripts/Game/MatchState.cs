@@ -71,7 +71,7 @@ public class MatchState
 
     public string InningLabel
     {
-        get { return (IsExtra ? "연장 " : "") + Inning + "회 " + (IsTop ? "초" : "말"); }
+        get { return (IsExtra ? "연장 " : "") + Inning + (IsTop ? "회 초" : "회 말"); }
     }
 
     // 안타/볼넷 등 결과를 반영하고 낸 점수를 돌려준다

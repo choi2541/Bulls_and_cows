@@ -6,6 +6,7 @@ public enum Matchup { None, Even, BatterAdvantage, PitcherAdvantage }
 public class Effects
 {
     public Matchup matchup;
+    public int pitcherPenalty;      // 투수 컨디션 페널티 (0 = 쌩쌩)
 
     // 타자
     public float powerBonus;        // 홈런 확률 보너스(%)
@@ -90,6 +91,11 @@ public static class AbilityRules
     }
 
     // 능력 t의 실제 단계 (상성 열세면 2단계 낮게). 능력이 없으면 -1
+    static int Tired(int lv, int penalty)
+    {
+        return lv < 0 ? lv : Mathf.Max(0, lv - penalty);
+    }
+
     static int Level(PlayerCard c, AbilityType t, bool weakened)
     {
         int g = c.GradeIndexOf(t);
@@ -97,9 +103,11 @@ public static class AbilityRules
         return weakened ? Mathf.Max(0, g - MatchupPenalty) : g;
     }
 
-    public static Effects Compute(PlayerCard batter, PlayerCard pitcher)
+    // pitcherPenalty: 투수 컨디션 페널티 (지침/흔들림) → 투수 능력 단계가 그만큼 내려간다
+    public static Effects Compute(PlayerCard batter, PlayerCard pitcher, int pitcherPenalty = 0)
     {
         var e = new Effects();
+        e.pitcherPenalty = pitcherPenalty;
         e.matchup = Of(batter, pitcher);
         bool batterWeak = e.matchup == Matchup.PitcherAdvantage;
         bool pitcherWeak = e.matchup == Matchup.BatterAdvantage;
@@ -127,32 +135,36 @@ public static class AbilityRules
             if (!batter.Has(AbilityType.Contact)) e.hrShift += 1;
         }
 
-        lv = Level(pitcher, AbilityType.Velocity, pitcherWeak);
+        lv = Tired(Level(pitcher, AbilityType.Velocity, pitcherWeak), pitcherPenalty);
         if (lv >= 0)
         {
             e.velocity = true;
             e.velocityLevel = lv;
         }
 
-        lv = Level(pitcher, AbilityType.Control, pitcherWeak);
+        lv = Tired(Level(pitcher, AbilityType.Control, pitcherWeak), pitcherPenalty);
         if (lv >= 0)
         {
             e.control = true;
             e.controlNoWeakness = pitcher.GradeIndexOf(AbilityType.Control) == (int)Grade.Legend;
         }
 
-        lv = Level(pitcher, AbilityType.Movement, pitcherWeak);
+        lv = Tired(Level(pitcher, AbilityType.Movement, pitcherWeak), pitcherPenalty);
         if (lv >= 0) e.movementCut = MovementCut[lv];
 
         return e;
     }
 
     // 구속 타이머 (tries = 이미 쓴 시도 수)
+    // 난이도 기본 시간에 맞춰 늘어난다 (보통 30초면 1.5배). 0이면 타이머 없음
     public static float TimeLimit(Effects e, int tries)
     {
-        if (!e.velocity) return Balance.DefaultTimeLimit;
-        if (e.velocityLevel == (int)Grade.Legend && tries < 2) return 5f;
-        return VelocityTime[e.velocityLevel];
+        float baseTime = Balance.BaseTimeLimit;
+        if (baseTime <= 0f) return 0f;
+        if (!e.velocity) return baseTime;
+        float scale = baseTime / Balance.DefaultTimeLimit;
+        if (e.velocityLevel == (int)Grade.Legend && tries < 2) return Mathf.Round(5f * scale);
+        return Mathf.Round(VelocityTime[e.velocityLevel] * scale);
     }
 
     // 구속 투수를 상대하는 AI는 덜 똑똑해진다
@@ -197,7 +209,11 @@ public static class AbilityRules
                 return "번트 성공 " + BuntChance[i] + "%, 안타 때 " + SpeedExtra[i] + "% 확률로 2루까지" +
                        "\n약점: 홈런 확률 한 단계 낮음";
             case AbilityType.Velocity:
-                return "상대 타이머 " + VelocityTime[i] + "초" + (g == Grade.Legend ? " (첫 2구는 5초)" : "") +
+                if (Balance.BaseTimeLimit <= 0f)
+                    return "상대 타이머 단축 (초급 난이도는 타이머 없음)" + "\nAI 타자는 생각할 틈이 없어 덜 똑똑해짐";
+                float sc = Balance.BaseTimeLimit / Balance.DefaultTimeLimit;
+                return "상대 타이머 " + Mathf.Round(VelocityTime[i] * sc) + "초" +
+                       (g == Grade.Legend ? " (첫 2구는 " + Mathf.Round(5f * sc) + "초)" : "") +
                        "\nAI 타자는 생각할 틈이 없어 덜 똑똑해짐";
             case AbilityType.Control:
                 string uses = ControlUses[i] >= 99 ? "제한 없이" : "한 경기 " + ControlUses[i] + "타석";
